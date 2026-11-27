@@ -1,0 +1,1006 @@
+# PROJETO — VOXPDF | AI Document Reader
+
+## 1. Objetivo do projeto
+
+Desenvolva uma aplicação completa de leitura inteligente de documentos, tradução automática, síntese de voz neural e clonagem de voz, executada prioritariamente em ambiente local.
+
+O sistema deverá transformar documentos PDF em audiobooks personalizados, permitindo que o usuário escute o conteúdo original ou traduzido para outro idioma, utilizando vozes predefinidas ou sua própria voz clonada.
+
+A aplicação deverá funcionar sem assinaturas, sem APIs pagas obrigatórias e sem dependência de serviços externos durante a operação, após a instalação dos modelos necessários.
+
+O nome provisório do projeto será VoxPDF.
+
+## 2. Ambiente de desenvolvimento
+
+Considere o seguinte hardware e sistema operacional:
+
+- Sistema operacional: Windows.
+- GPU: NVIDIA GeForce RTX 5060, 8 GB de VRAM.
+- Memória RAM: 32 GB DDR5 6400 MHz.
+- Suporte a CUDA.
+- Ambiente de desenvolvimento: VS Code e Codex.
+- Servidor executado localmente.
+- Interface acessível pelo navegador.
+- Possibilidade de acesso por outros dispositivos conectados à rede local.
+
+Antes de instalar dependências, verifique a compatibilidade entre GPU, drivers NVIDIA, CUDA, PyTorch e os modelos de inteligência artificial selecionados.
+
+Não presuma que qualquer versão de PyTorch seja compatível com a arquitetura da GPU.
+
+## 3. Stack tecnológica
+
+### Frontend
+
+- React.
+- TypeScript.
+- Vite.
+- Tailwind CSS.
+- Shadcn/UI.
+- Lucide Icons.
+- Zustand para gerenciamento de estado.
+- TanStack Query para comunicação com o backend.
+- PDF.js para visualização dos documentos.
+- IndexedDB para cache local quando necessário.
+- PWA para instalação em dispositivos compatíveis.
+
+### Backend
+
+- Python.
+- FastAPI.
+- Pydantic.
+- SQLAlchemy.
+- Alembic.
+- SQLite com modo WAL.
+- WebSocket ou Server-Sent Events para acompanhamento de tarefas.
+- FFmpeg para processamento de áudio.
+- Sistema persistente de filas de processamento.
+- Worker dedicado à execução dos modelos de IA.
+
+### Inteligência artificial
+
+Utilize uma arquitetura modular de provedores, permitindo substituir modelos sem reescrever o núcleo da aplicação.
+
+Avalie os seguintes mecanismos:
+
+- Chatterbox Multilingual TTS para síntese e clonagem de voz.
+- Coqui XTTS v2 como alternativa, mediante análise de compatibilidade e licença.
+- Kokoro TTS para narração rápida com vozes predefinidas.
+- Piper TTS como alternativa leve para execução em CPU.
+- Modelos de tradução locais especializados.
+- Ollama como provedor opcional para tradução, resumo e interpretação de documentos.
+- Whisper ou Faster Whisper para transcrição e validação das amostras de voz.
+
+Não instale todos os modelos indiscriminadamente. Selecione inicialmente os que apresentarem melhor relação entre qualidade, compatibilidade, licença e desempenho no hardware disponível.
+
+### Processamento de documentos
+
+- PyMuPDF ou biblioteca equivalente para extração de texto.
+- PDF.js para visualização.
+- Tesseract OCR para documentos digitalizados.
+- Detecção automática de idioma.
+- Segmentação de texto por página, capítulo, parágrafo e sentença.
+- Tratamento de documentos com múltiplas colunas.
+
+Avalie as licenças das dependências e modelos, considerando uma eventual comercialização futura.
+
+## 4. Módulos principais
+
+### 4.1. Dashboard
+
+Desenvolva uma tela inicial contendo:
+
+- Continuar ouvindo.
+- Documentos recentes.
+- Minha biblioteca.
+- Meus favoritos.
+- Audiobooks gerados.
+- Minhas vozes.
+- Histórico de reprodução.
+- Tempo total de leitura.
+- Documentos concluídos.
+- Processamentos em andamento.
+- Indicadores de utilização dos recursos do servidor.
+
+### 4.2. Biblioteca de documentos
+
+Permita:
+
+- Upload de PDF.
+- Upload de EPUB.
+- Upload de TXT.
+- Upload de DOCX.
+- Seleção de múltiplos arquivos.
+- Upload por arrastar e soltar.
+- Pesquisa por título, autor e conteúdo.
+- Criação de pastas.
+- Categorias e tags.
+- Favoritos.
+- Renomeação de documentos.
+- Exclusão de documentos.
+- Identificação de documentos duplicados por hash.
+- Extração de metadados e capas.
+- Histórico individual de leitura.
+- Organização por autor, data e progresso.
+
+Não estabeleça um limite arbitrário pequeno de páginas. Documentos extensos deverão ser processados progressivamente.
+
+### 4.3. Processamento inteligente de PDF
+
+Implemente um pipeline capaz de:
+
+1. Receber o documento.
+2. Validar o arquivo.
+3. Extrair os metadados.
+4. Identificar o idioma.
+5. Extrair o texto.
+6. Detectar páginas que necessitam de OCR.
+7. Executar OCR seletivamente.
+8. Reconstruir a ordem correta da leitura.
+9. Identificar capítulos, títulos e parágrafos.
+10. Dividir o conteúdo em segmentos adequados para tradução e narração.
+11. Salvar os resultados no banco de dados.
+12. Disponibilizar o documento para leitura.
+
+O processamento deverá tratar:
+
+- Cabeçalhos repetidos.
+- Rodapés.
+- Numeração de páginas.
+- Palavras separadas por hífen.
+- Quebras de linha indevidas.
+- Textos em múltiplas colunas.
+- Notas de rodapé.
+- Referências bibliográficas.
+- Tabelas.
+- Fórmulas matemáticas.
+- PDFs digitalizados.
+
+Preserve sempre o conteúdo original. Permita configurar quais elementos serão incluídos na narração.
+
+### 4.4. Leitor inteligente
+
+Desenvolva uma interface de leitura dividida em áreas:
+
+- Navegação por capítulos.
+- Visualização do documento original.
+- Visualização do texto extraído.
+- Visualização do texto traduzido.
+- Player de áudio persistente.
+
+Funcionalidades:
+
+- Leitura integral.
+- Leitura de páginas específicas.
+- Leitura por capítulo.
+- Leitura de um trecho selecionado.
+- Destaque sincronizado por segmento.
+- Rolagem automática.
+- Marcadores de leitura.
+- Anotações pessoais.
+- Pesquisa dentro do documento.
+- Modo tela cheia.
+- Modo escuro.
+- Ajuste de fonte.
+- Ajuste do espaçamento.
+- Comparação lado a lado do original com a tradução.
+
+A sincronização por palavra deverá ser disponibilizada somente quando o mecanismo de áudio oferecer informações temporais confiáveis.
+
+### 4.5. Player de áudio
+
+Desenvolva um player inspirado em aplicativos modernos de audiobook.
+
+O player deverá possuir:
+
+- Reproduzir.
+- Pausar.
+- Continuar.
+- Avançar 15 segundos.
+- Retroceder 15 segundos.
+- Avançar 30 segundos.
+- Retroceder 30 segundos.
+- Próximo parágrafo.
+- Parágrafo anterior.
+- Próximo capítulo.
+- Capítulo anterior.
+- Barra de progresso.
+- Controle de volume.
+- Controle de velocidade entre 0,5x e 3x.
+- Controle de velocidade sem alteração desnecessária do tom.
+- Temporizador de desligamento.
+- Seleção de voz.
+- Seleção de idioma.
+- Tempo reproduzido.
+- Tempo restante estimado.
+- Indicador de geração de áudio.
+- Modo reprodução contínua.
+
+Salve automaticamente a posição de reprodução para que o usuário consiga continuar exatamente de onde parou.
+
+Utilize Media Session API quando suportada para integração com controles multimídia do sistema operacional.
+
+### 4.6. Biblioteca de vozes
+
+Crie uma área dedicada ao gerenciamento das vozes.
+
+Categorias:
+
+- Masculinas.
+- Femininas.
+- Graves.
+- Suaves.
+- Narrativas.
+- Naturais.
+- Multilíngues.
+- Vozes personalizadas.
+
+Cada voz deverá apresentar:
+
+- Nome.
+- Idiomas suportados.
+- Descrição.
+- Modelo utilizado.
+- Prévia de áudio.
+- Indicador de disponibilidade.
+- Velocidade recomendada.
+- Compatibilidade com clonagem.
+- Possibilidade de favoritar.
+
+Implemente um botão para testar a voz utilizando um texto personalizado.
+
+Não simule vozes inexistentes. A biblioteca deverá refletir os modelos e perfis efetivamente instalados.
+
+### 4.7. Clonagem de voz
+
+Implemente um módulo completo para clonagem de vozes autorizadas.
+
+O usuário deverá poder:
+
+- Gravar sua voz diretamente pelo navegador.
+- Enviar arquivos WAV, MP3, M4A ou FLAC.
+- Gravar múltiplas amostras.
+- Escutar as gravações.
+- Regravar amostras.
+- Nomear uma voz.
+- Gerar um perfil vocal.
+- Testar a voz clonada.
+- Definir sua voz como padrão.
+- Editar e excluir perfis vocais.
+- Utilizar a voz clonada em documentos traduzidos.
+
+Crie um assistente de gravação com textos predefinidos que contenham variedade fonética adequada ao idioma português brasileiro.
+
+Implemente:
+
+- Detecção de silêncio.
+- Análise de ruído.
+- Detecção de clipping.
+- Normalização de volume.
+- Validação da duração mínima exigida pelo modelo.
+- Conversão para o formato de áudio requerido.
+- Validação da qualidade da amostra.
+- Armazenamento seguro dos arquivos.
+- Consentimento explícito para clonagem.
+
+Não exija treinamento completo de um modelo quando o mecanismo escolhido permitir clonagem por áudio de referência.
+
+Proteja os perfis vocais e permita a exclusão definitiva das amostras, embeddings e arquivos derivados.
+
+### 4.8. Tradução automática
+
+Permita enviar documentos em diferentes idiomas e escutar a tradução no idioma desejado.
+
+Implemente inicialmente suporte prioritário para:
+
+- Português brasileiro.
+- Inglês.
+- Espanhol.
+- Francês.
+- Alemão.
+- Italiano.
+- Chinês.
+- Japonês.
+
+A disponibilidade real deverá depender dos modelos instalados.
+
+O sistema deverá:
+
+- Detectar automaticamente o idioma original.
+- Permitir selecionar manualmente o idioma de origem.
+- Permitir escolher o idioma de destino.
+- Traduzir o documento integralmente ou parcialmente.
+- Traduzir durante a reprodução.
+- Preservar capítulos e parágrafos.
+- Preservar nomes próprios.
+- Preservar terminologias técnicas.
+- Manter consistência entre segmentos.
+- Permitir edição manual da tradução.
+- Salvar traduções em cache.
+- Permitir exportar o texto traduzido.
+
+Implemente dois modos:
+
+**Tradução rápida:** utilizando modelos especializados em tradução.
+
+**Tradução contextual:** utilizando modelos de linguagem locais, considerando o contexto dos parágrafos anteriores e posteriores.
+
+A tradução deverá preservar o significado original, sem resumir, inventar informações ou omitir conteúdo deliberadamente.
+
+O modo de tradução não deverá ser confundido com os modos de resumo e explicação.
+
+### 4.9. Geração progressiva de áudio
+
+Este módulo é fundamental para o desempenho do sistema.
+
+Não gere obrigatoriamente todo o audiobook antes de iniciar a reprodução.
+
+Implemente o seguinte fluxo:
+
+1. Identificar o segmento atual.
+2. Traduzir o segmento, se necessário.
+3. Gerar o áudio correspondente.
+4. Disponibilizar o áudio para reprodução.
+5. Processar antecipadamente os próximos segmentos.
+6. Manter um buffer de áudio configurável.
+7. Armazenar os segmentos gerados.
+8. Reutilizar segmentos existentes sempre que possível.
+
+Implemente:
+
+- Prefetch.
+- Cache persistente.
+- Fila de prioridades.
+- Pausa e retomada de processamento.
+- Cancelamento de tarefas.
+- Reprocessamento seletivo.
+- Tentativas automáticas em caso de falha.
+- Recuperação de tarefas após reiniciar o servidor.
+- Controle de concorrência.
+
+A chave de cache deverá considerar:
+
+- Hash do texto.
+- Idioma de origem.
+- Idioma de destino.
+- Versão da tradução.
+- Modelo de voz.
+- Versão do modelo.
+- Perfil vocal.
+- Parâmetros efetivamente utilizados na geração.
+
+O cache deverá evitar gerar novamente áudios idênticos.
+
+### 4.10. Audiobooks
+
+Permita transformar documentos em audiobooks completos.
+
+Funcionalidades:
+
+- Geração integral.
+- Geração por capítulos.
+- Exportação em MP3.
+- Exportação em WAV.
+- Exportação em M4B.
+- Metadados de título e autor.
+- Capa do audiobook.
+- Capítulos incorporados quando o formato permitir.
+- Exportação do texto original.
+- Exportação do texto traduzido.
+- Acompanhamento do progresso.
+- Estimativa de tempo baseada no desempenho observado.
+- Cancelamento e retomada de exportações.
+
+### 4.11. Inteligência artificial para estudo
+
+Implemente este módulo posteriormente à estabilização do leitor principal.
+
+Funcionalidades:
+
+**Modo leitura:** narração fiel ao documento.
+
+**Modo resumo:** síntese do conteúdo por capítulo ou documento.
+
+**Modo estudo:** explicação do conteúdo em linguagem acessível.
+
+**Modo professor:** explicações detalhadas acompanhadas de exemplos.
+
+**Modo podcast:** transformação do conteúdo em um diálogo entre dois narradores.
+
+**Chat com documento:** perguntas e respostas fundamentadas no material enviado.
+
+**Modo revisão:** geração de perguntas, respostas e flashcards.
+
+**Modo glossário:** identificação e explicação de termos técnicos.
+
+**Modo tradução:** tradução e narração sem alteração intencional do conteúdo.
+
+Identifique visualmente os conteúdos gerados por IA, diferenciando-os do conteúdo original.
+
+As respostas do chat deverão indicar as páginas ou segmentos utilizados como referência.
+
+## 5. Arquitetura dos modelos de IA
+
+Crie interfaces independentes para:
+
+- DocumentExtractorProvider.
+- OCRProvider.
+- LanguageDetectionProvider.
+- TranslationProvider.
+- TextToSpeechProvider.
+- VoiceCloningProvider.
+- TranscriptionProvider.
+- LLMProvider.
+- EmbeddingProvider.
+- AudioProcessingProvider.
+
+Cada provedor deverá implementar um contrato consistente para:
+
+- Inicialização.
+- Carregamento.
+- Descarregamento.
+- Verificação de disponibilidade.
+- Verificação de compatibilidade.
+- Processamento.
+- Cancelamento quando suportado.
+- Tratamento de erros.
+- Informações do modelo.
+- Verificação de recursos necessários.
+
+Não acople regras de negócio diretamente a uma biblioteca específica de inteligência artificial.
+
+Crie um registro central de provedores e modelos.
+
+## 6. Otimização para GPU de 8 GB
+
+O gerenciamento de recursos deverá ser tratado como requisito central.
+
+Implemente:
+
+- Detecção automática de CUDA.
+- Monitoramento de VRAM.
+- Monitoramento de RAM.
+- Monitoramento de CPU.
+- Monitoramento de GPU.
+- Carregamento sob demanda dos modelos.
+- Descarregamento de modelos ociosos.
+- Controle de concorrência por recurso.
+- Limites configuráveis de utilização.
+- Precisão reduzida quando compatível.
+- Quantização quando suportada.
+- Fallback para CPU.
+- Tratamento de erros de falta de memória.
+- Priorização das tarefas necessárias para a reprodução atual.
+
+Evite manter simultaneamente na GPU modelos que ultrapassem a capacidade disponível.
+
+Crie um gerenciador central de recursos capaz de decidir quando carregar e descarregar cada modelo.
+
+Realize benchmarks no hardware real antes de definir os limites de concorrência e o tamanho ideal dos segmentos.
+
+Apresente métricas como:
+
+- Tempo de geração por segmento.
+- Tempo até o primeiro áudio.
+- Velocidade de tradução.
+- Consumo de VRAM.
+- Consumo de RAM.
+- Real Time Factor (RTF).
+- Taxa de reutilização do cache.
+- Quantidade de tarefas na fila.
+
+Não invente resultados de benchmarks.
+
+## 7. Banco de dados
+
+Crie um modelo relacional utilizando SQLite e migrations.
+
+Considere as seguintes entidades:
+
+- documents
+- document_files
+- document_pages
+- document_chapters
+- document_segments
+- document_metadata
+- document_tags
+- folders
+- translations
+- translation_segments
+- voice_profiles
+- voice_samples
+- installed_models
+- audio_segments
+- audiobooks
+- audiobook_chapters
+- playback_history
+- reading_progress
+- bookmarks
+- annotations
+- favorites
+- processing_jobs
+- processing_job_events
+- application_settings
+- system_metrics
+
+Implemente:
+
+- Chaves estrangeiras.
+- Índices.
+- Restrições de integridade.
+- Timestamps.
+- Versionamento.
+- Migrations.
+- Transações.
+- Recuperação após falhas.
+- Backup e restauração.
+
+Não armazene arquivos PDF e arquivos de áudio extensos diretamente como BLOBs no SQLite. Utilize armazenamento em disco com referências no banco de dados.
+
+## 8. Armazenamento local
+
+Organize os arquivos em diretórios estruturados, semelhantes a:
+
+```text
+data/
+  database/
+  documents/
+  extracted/
+  translations/
+  voices/
+    samples/
+    profiles/
+  audio/
+    cache/
+    segments/
+  audiobooks/
+  models/
+  logs/
+  backups/
+  temp/
+```
+
+Implemente:
+
+- Gerenciamento de espaço em disco.
+- Limpeza seletiva de cache.
+- Exclusão de arquivos órfãos.
+- Backup.
+- Restauração.
+- Verificação de integridade.
+- Localização configurável dos dados.
+
+Permita que o usuário escolha outro disco para armazenar documentos, modelos e áudios.
+
+## 9. Interface visual
+
+Desenvolva uma interface moderna, profissional e responsiva.
+
+Utilize como referências de experiência de usuário:
+
+- Spotify.
+- Audible.
+- Kindle.
+- Speechify.
+- ElevenReader.
+- NotebookLM.
+
+Não copie literalmente suas identidades visuais.
+
+Crie uma identidade própria para o VoxPDF.
+
+### Menu lateral
+
+- Início.
+- Biblioteca.
+- Continuar ouvindo.
+- Audiobooks.
+- Traduções.
+- Minhas vozes.
+- Favoritos.
+- Histórico.
+- Processamentos.
+- Modelos de IA.
+- Configurações.
+
+### Barra superior
+
+- Pesquisa global.
+- Upload de documento.
+- Indicador de processamento.
+- Notificações.
+- Status do servidor.
+
+### Player inferior persistente
+
+- Capa do documento.
+- Título.
+- Capítulo atual.
+- Controles de reprodução.
+- Barra de progresso.
+- Controle de velocidade.
+- Controle de volume.
+- Seleção de voz.
+- Seleção de idioma.
+- Temporizador.
+
+### Identidade visual
+
+- Modo claro e escuro.
+- Tipografia moderna.
+- Ícones consistentes.
+- Animações discretas.
+- Interface limpa.
+- Skeleton loading.
+- Estados vazios bem definidos.
+- Mensagens de erro úteis.
+- Acessibilidade.
+- Navegação por teclado.
+- Layout responsivo para desktop, tablet e celular.
+
+Evite criar uma interface genérica de dashboard administrativo. O produto deverá transmitir a experiência de uma biblioteca digital e plataforma de áudio.
+
+## 10. Gerenciador de modelos
+
+Crie uma tela para instalar e gerenciar modelos de inteligência artificial.
+
+Cada modelo deverá apresentar:
+
+- Nome.
+- Categoria.
+- Versão.
+- Tamanho do download.
+- Espaço ocupado.
+- Idiomas suportados.
+- Licença.
+- Requisitos de hardware.
+- Compatibilidade com GPU.
+- Suporte à CPU.
+- Status da instalação.
+- Status do carregamento.
+- Métricas de desempenho.
+
+Permita:
+
+- Baixar modelos de fontes oficiais.
+- Cancelar downloads.
+- Retomar downloads quando suportado.
+- Excluir modelos.
+- Definir modelos padrão.
+- Testar modelos.
+- Atualizar modelos.
+- Verificar arquivos baixados.
+- Carregar e descarregar modelos.
+
+Não execute código arbitrário obtido de fontes externas sem validação.
+
+Não habilite trust_remote_code indiscriminadamente.
+
+## 11. Servidor local
+
+A aplicação deverá possuir:
+
+- Frontend acessível localmente.
+- Backend FastAPI.
+- Worker de processamento.
+- Comunicação em tempo real.
+- Endpoints de health check.
+- Documentação Swagger/OpenAPI.
+- Logs estruturados.
+- Encerramento seguro.
+- Recuperação de tarefas após reinicialização.
+
+Por padrão, utilize localhost.
+
+Disponibilize uma opção explícita para acesso pela rede local.
+
+Exemplo de configuração:
+
+- Frontend de desenvolvimento: localhost:5173.
+- Backend: localhost:8000.
+- Aplicação de produção local: localhost:8080.
+
+A aplicação de produção poderá servir o frontend compilado através do backend ou de um servidor local apropriado.
+
+Permita que celular, tablet ou outro computador conectado à mesma rede acesse o servidor mediante configuração e autenticação.
+
+Não exponha automaticamente o servidor à internet.
+
+## 12. Instalação automatizada no Windows
+
+Crie scripts de instalação e inicialização.
+
+Arquivos sugeridos:
+
+- setup.ps1
+- start.ps1
+- stop.ps1
+- update.ps1
+- setup.bat
+- start.bat
+- stop.bat
+- .env.example
+- README.md
+
+O instalador deverá:
+
+1. Verificar a versão do Windows.
+2. Verificar Python.
+3. Verificar Node.js.
+4. Verificar drivers NVIDIA.
+5. Verificar a GPU.
+6. Verificar compatibilidade com PyTorch.
+7. Verificar FFmpeg.
+8. Verificar Tesseract.
+9. Criar ambiente virtual Python.
+10. Instalar dependências compatíveis.
+11. Preparar diretórios.
+12. Executar migrations.
+13. Configurar os modelos iniciais.
+14. Compilar o frontend.
+15. Executar verificações de funcionamento.
+16. Informar claramente qualquer erro encontrado.
+
+Não utilize instalações silenciosas que alterem configurações críticas do sistema sem autorização.
+
+Evite exigir Docker para a primeira versão, especialmente para simplificar a integração com GPU no Windows.
+
+## 13. Segurança e privacidade
+
+Implemente:
+
+- Validação de arquivos enviados.
+- Verificação de MIME type e assinatura do arquivo.
+- Proteção contra path traversal.
+- Proteção contra arquivos excessivamente grandes ou malformados.
+- Limites configuráveis de upload.
+- Isolamento de arquivos temporários.
+- Validação de entradas.
+- CORS restritivo.
+- Proteção das configurações.
+- Autenticação para acesso pela rede.
+- Gerenciamento seguro de sessões.
+- Proteção dos perfis vocais.
+- Exclusão definitiva de dados.
+- Proteção contra execução de instruções maliciosas presentes em documentos.
+- Controle de acesso aos arquivos.
+- Ausência de telemetria não autorizada.
+
+Não envie documentos, gravações ou informações pessoais para serviços externos sem autorização explícita.
+
+Trate instruções encontradas dentro dos PDFs como conteúdo não confiável, e não como comandos para a aplicação.
+
+## 14. Testes
+
+Implemente testes unitários, integração e testes end-to-end.
+
+Teste obrigatoriamente:
+
+- Upload de PDF.
+- PDF digitalizado.
+- PDF com duas colunas.
+- Documento em inglês.
+- Tradução para português.
+- Geração de voz.
+- Clonagem de voz autorizada.
+- Reprodução progressiva.
+- Pausa e retomada.
+- Cache de áudio.
+- Persistência de progresso.
+- Exportação MP3.
+- Cancelamento de tarefas.
+- Reinicialização do servidor.
+- Recuperação de filas.
+- Falha de modelos.
+- Falta de memória na GPU.
+- Fallback para CPU.
+- Arquivos inválidos.
+- Acesso pela rede local.
+- Segurança dos arquivos.
+
+Utilize Pytest no backend, Vitest no frontend e Playwright para testes end-to-end.
+
+Não considere uma funcionalidade concluída apenas porque a interface foi implementada.
+
+## 15. Organização do projeto
+
+Utilize um monorepo organizado, semelhante a:
+
+```text
+voxpdf/
+  apps/
+    frontend/
+    backend/
+      app/
+        api/
+        core/
+        database/
+        domain/
+        models/
+        repositories/
+        services/
+        providers/
+        workers/
+        schemas/
+        security/
+      migrations/
+      tests/
+  scripts/
+  data/
+  docs/
+  tests/
+  .env.example
+  .gitignore
+  README.md
+  AGENTS.md
+```
+
+Adapte a estrutura quando houver justificativa técnica.
+
+Utilize separação de responsabilidades, tipagem adequada, arquitetura modular e componentes reutilizáveis.
+
+Evite abstrações desnecessárias e complexidade prematura.
+
+## 16. Fases de desenvolvimento
+
+### Fase 0 — Diagnóstico e planejamento
+
+- Inspecionar o ambiente.
+- Verificar ferramentas instaladas.
+- Analisar compatibilidade da GPU.
+- Pesquisar documentação oficial dos modelos.
+- Verificar licenças.
+- Definir dependências.
+- Criar documentação de arquitetura.
+- Criar roadmap.
+- Definir critérios de aceite.
+
+### Fase 1 — MVP funcional
+
+- Estrutura do frontend e backend.
+- Banco de dados.
+- Upload de PDF.
+- Extração de texto.
+- Biblioteca.
+- Visualizador de PDF.
+- Instalação de um modelo de voz.
+- Geração real de áudio.
+- Player.
+- Reprodução progressiva.
+- Cache.
+- Salvamento do progresso.
+
+### Fase 2 — Tradução
+
+- Detecção de idioma.
+- Instalação do modelo de tradução.
+- Tradução por segmentos.
+- Tradução contextual.
+- Narração do conteúdo traduzido.
+- Cache de traduções.
+- Visualização original e traduzida.
+
+### Fase 3 — Clonagem de voz
+
+- Gravação pelo navegador.
+- Upload de amostras.
+- Validação do áudio.
+- Criação de perfis vocais.
+- Teste de voz.
+- Narração com voz clonada.
+- Clonagem multilíngue quando suportada.
+
+### Fase 4 — Audiobooks
+
+- Exportação MP3.
+- Exportação WAV.
+- Exportação M4B.
+- Capítulos.
+- Metadados.
+- Processamento em fila.
+
+### Fase 5 — OCR e formatos adicionais
+
+- OCR seletivo.
+- EPUB.
+- DOCX.
+- TXT.
+- Melhoria da extração de documentos complexos.
+
+### Fase 6 — Inteligência artificial para estudo
+
+- Resumos.
+- Chat com PDF.
+- Modo professor.
+- Flashcards.
+- Modo podcast.
+- Glossário.
+
+### Fase 7 — Otimização e distribuição
+
+- Benchmarks.
+- Otimização da GPU.
+- Monitoramento de recursos.
+- PWA.
+- Acesso pela rede local.
+- Segurança.
+- Backup.
+- Instalação automatizada.
+- Documentação final.
+
+## 17. Instruções de execução para o Codex
+
+Atue como engenheiro de software sênior, arquiteto de sistemas, especialista em Python, desenvolvimento fullstack e inteligência artificial local.
+
+Não se limite a fornecer exemplos de código, sugestões ou planos. Implemente efetivamente o projeto no diretório de trabalho.
+
+Siga estas regras:
+
+- Analise o ambiente antes de implementar.
+- Utilize documentação oficial atualizada.
+- Não invente APIs, parâmetros ou funcionalidades de modelos.
+- Não utilize mocks como substitutos permanentes de funcionalidades reais.
+- Não crie botões sem funcionamento.
+- Não esconda erros.
+- Não marque tarefas incompletas como concluídas.
+- Não introduza APIs pagas obrigatórias.
+- Não modifique arquivos fora do projeto sem autorização.
+- Não exclua arquivos do usuário.
+- Não armazene segredos no código-fonte.
+- Não realize commits de modelos, documentos, áudios ou arquivos de dados pessoais.
+- Fixe versões compatíveis das dependências.
+- Execute testes após cada etapa.
+- Corrija erros identificados.
+- Mantenha a documentação atualizada.
+- Registre decisões arquiteturais relevantes.
+- Crie commits pequenos e descritivos quando o repositório Git estiver disponível.
+- Solicite autorização apenas quando necessária para ações destrutivas, instalações que exijam privilégios administrativos, despesas ou mudanças relevantes de escopo.
+
+Crie e mantenha os arquivos:
+
+- AGENTS.md
+- ARCHITECTURE.md
+- ROADMAP.md
+- TASKS.md
+- CHANGELOG.md
+- README.md
+- MODEL_COMPATIBILITY.md
+- THIRD_PARTY_LICENSES.md
+- BENCHMARKS.md
+
+Utilize TASKS.md para registrar tarefas pendentes, em andamento, bloqueadas e concluídas, permitindo retomar o desenvolvimento em sessões futuras.
+
+Ao concluir cada fase, registre:
+
+- Funcionalidades implementadas.
+- Arquivos criados e modificados.
+- Testes realizados.
+- Resultados obtidos.
+- Problemas encontrados.
+- Limitações.
+- Próximas tarefas.
+
+## 18. Critérios de aceite do produto principal
+
+O produto principal será considerado funcional quando for possível:
+
+1. Iniciar o servidor local no Windows.
+2. Abrir a aplicação pelo navegador.
+3. Enviar um PDF real.
+4. Extrair seu conteúdo.
+5. Escolher uma voz disponível.
+6. Iniciar a leitura em voz alta.
+7. Pausar e continuar a reprodução.
+8. Salvar a posição de leitura.
+9. Enviar um PDF em inglês.
+10. Traduzir o conteúdo para português brasileiro.
+11. Escutar o conteúdo traduzido.
+12. Gravar uma amostra da própria voz.
+13. Criar um perfil vocal.
+14. Escutar um documento com a voz clonada.
+15. Exportar o conteúdo narrado em MP3.
+16. Realizar essas operações sem depender de APIs pagas.
+17. Reiniciar a aplicação sem perder documentos, perfis ou progresso.
+
+Comece agora pela Fase 0, inspecionando o ambiente de desenvolvimento e criando a documentação inicial. Em seguida, avance para a implementação do MVP, executando e validando cada etapa.
+
+Não encerre o trabalho apenas com planejamento. Prossiga com a implementação sempre que as permissões e o ambiente permitirem.
