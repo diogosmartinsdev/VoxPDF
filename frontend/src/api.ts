@@ -4,7 +4,8 @@ export type Document = {
   error: string | null; category_id: number | null;
 }
 export type Category = { id: number; name: string }
-export type Segment = { id: number; page: number; text: string }
+export type BibleBook = { name: string; page: number }
+export type Segment = { id: number; page: number; text: string; summary_id?: string }
 export type Voice = { id: string; name: string; language: string; available: boolean }
 export type Progress = { segment: number; voice: string; seconds: number }
 

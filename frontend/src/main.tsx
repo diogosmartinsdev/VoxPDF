@@ -4,14 +4,31 @@ import { Fragment, useEffect, useRef, useState, type DragEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { api, assignDocumentCategory, status, uploadDocument, type Category, type Document, type Voice } from './api'
 import { CategoryManager, DocumentCategory } from './Categories'
-import { Reader } from './Reader'
+import { Reader, type SleepTimer } from './Reader'
+import { ListeningQueue, type ListeningItem } from './ReaderTools'
 import './style.css'
 
 const client = new QueryClient()
 const documentDrag = 'application/x-voxpdf-document'
 
+function readQueue(): ListeningItem[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem('voxpdf-listening-queue') || '[]')
+    return Array.isArray(saved) ? saved.filter(item => item && typeof item.id === 'string' &&
+      typeof item.document === 'string' && typeof item.title === 'string' &&
+      Number.isInteger(item.first) && Number.isInteger(item.last)) : []
+  } catch { return [] }
+}
+
 function App() {
+  const [sleepTimer, setSleepTimer] = useState<SleepTimer | null>(null)
+  const [queue, setQueue] = useState(readQueue)
+  const [queueItem, setQueueItem] = useState<ListeningItem>()
+  useEffect(() => {
+    try { localStorage.setItem('voxpdf-listening-queue', JSON.stringify(queue)) } catch { /* browser storage unavailable */ }
+  }, [queue])
   const [selected, setSelected] = useState('')
+  const [libraryOpen, setLibraryOpen] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [uploadCategory, setUploadCategory] = useState<number | null>(null)
   const [dropCategory, setDropCategory] = useState<number | null>()
@@ -36,6 +53,33 @@ function App() {
     groups.set(key, group)
   }
   const doc = library.data?.find(item => item.id === selected)
+  const visibleQueue = queue.filter(item => library.data?.some(document => document.id === item.document))
+
+  function playQueue(item: ListeningItem) {
+    setQueueItem({ ...item })
+    setSelected(item.document)
+    setLibraryOpen(false)
+  }
+
+  function advanceQueue(id: string) {
+    const index = visibleQueue.findIndex(item => item.id === id)
+    if (index >= 0 && visibleQueue[index + 1]) playQueue(visibleQueue[index + 1])
+    else setQueueItem(undefined)
+  }
+
+  function moveQueue(id: string, step: number) {
+    const sibling = visibleQueue[visibleQueue.findIndex(item => item.id === id) + step]
+    if (!sibling) return
+    setQueue(items => {
+      const index = items.findIndex(item => item.id === id)
+      const target = items.findIndex(item => item.id === sibling.id)
+      if (index < 0 || target < 0) return items
+      const updated = items.slice()
+      updated[index] = items[target]
+      updated[target] = items[index]
+      return updated
+    })
+  }
 
   useEffect(() => {
     const events = new EventSource('/api/events')
@@ -56,6 +100,7 @@ function App() {
         if (result.category_id !== category) existing.push(file.name)
         await client.invalidateQueries({ queryKey: ['library'] })
         setSelected(result.id)
+        setLibraryOpen(false)
       } catch (reason) {
         failures.push(`${file.name} · ${(reason as Error).message}`)
       }
@@ -93,6 +138,8 @@ function App() {
     try {
       await api<void>(`/documents/${item.id}`, { method: 'DELETE' })
       setSelected(current => current === item.id ? '' : current)
+      setQueue(items => items.filter(entry => entry.document !== item.id))
+      setQueueItem(current => current?.document === item.id ? undefined : current)
       setConfirmDelete('')
       client.removeQueries({ queryKey: ['segments', item.id] })
       client.removeQueries({ queryKey: ['progress', item.id] })
@@ -105,7 +152,7 @@ function App() {
     }
   }
 
-  return <div className="layout" onDragOver={event => {
+  return <div className="layout" data-reading={Boolean(doc)} data-library-open={libraryOpen} onDragOver={event => {
     if (event.dataTransfer.types.includes('Files')) {
       event.preventDefault()
       event.dataTransfer.dropEffect = 'copy'
@@ -116,7 +163,14 @@ function App() {
     setDropCategory(undefined)
     void upload(event.dataTransfer.files, destination)
   }}>
-    <aside>
+    {doc && <header className="mobile-app-bar">
+      <span><AudioLines size={21} /> VoxPDF</span>
+      <button type="button" aria-controls="voxpdf-library" aria-expanded={libraryOpen}
+        onClick={() => setLibraryOpen(open => !open)}>
+        <BookOpen size={17} />{libraryOpen ? 'Voltar à leitura' : 'Biblioteca'}
+      </button>
+    </header>}
+    <aside id="voxpdf-library">
       <div className="brand"><AudioLines /> VoxPDF</div>
       <label className="upload-category">Categoria para novos PDFs
         <select value={destination ?? ''} disabled={uploading || categories.isPending}
@@ -167,7 +221,11 @@ function App() {
                 event.dataTransfer.effectAllowed = 'move'
               }}
               onDragEnd={() => setDropCategory(undefined)}
-              aria-current={selected === item.id ? 'true' : undefined} onClick={() => setSelected(item.id)}>
+              aria-current={selected === item.id ? 'true' : undefined} onClick={() => {
+                setQueueItem(undefined)
+                setSelected(item.id)
+                setLibraryOpen(false)
+              }}>
               <BookOpen size={19} /><span><strong>{item.title}</strong><small>{status(item)}</small></span>
             </button>)}
           </section>
@@ -175,6 +233,8 @@ function App() {
       </nav>
     </aside>
     <main>
+      <ListeningQueue items={visibleQueue} play={playQueue} move={moveQueue}
+        remove={id => setQueue(items => items.filter(item => item.id !== id))} />
       {doc ? <Fragment key={doc.id}>
         <div className="document-actions">
           <DocumentCategory doc={doc} categories={libraryCategories} />
@@ -192,7 +252,9 @@ function App() {
           <button type="button" disabled={Boolean(deleting)} onClick={() => setConfirmDelete('')}>Cancelar</button>
           {deleteError && <p role="alert">{deleteError}</p>}
         </section>}
-        {deleting !== doc.id && <Reader doc={doc} voices={voices.data || []} />}
+        {deleting !== doc.id && <Reader doc={doc} voices={voices.data || []} queueItem={queueItem} advanceQueue={advanceQueue}
+          sleepTimer={sleepTimer} setSleepTimer={setSleepTimer}
+          addToQueue={item => setQueue(items => [...items, { ...item, id: crypto.getRandomValues(new Uint32Array(3)).join('-') }])} />}
       </Fragment> : <div className="empty">
         <BookOpen size={44} strokeWidth={1.3} />
         <h1>Sua biblioteca, em voz alta.</h1>

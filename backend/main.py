@@ -22,8 +22,11 @@ from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from .bible import is_bible_name, read_bible_books
 from .providers import Piper, VOICE, kokoro_voices
+from .reader_tools import add_audio, register_reader_routes
 from .storage import ROOT, Storage
+from .summaries import MODEL, SummaryError, SummaryWorker, check_model
 from .worker import PDF_LOCK, Worker
 
 Digest = Annotated[str, RoutePath(pattern=r"^[a-f0-9]{64}$")]
@@ -58,6 +61,15 @@ class DocumentCategory(BaseModel):
     category_id: int | None = Field(ge=1)
 
 
+class PageRange(BaseModel):
+    first_page: int = Field(ge=1)
+    last_page: int = Field(ge=1)
+
+
+class SummaryRequest(PageRange):
+    minutes: int = Field(ge=1, le=15)
+
+
 def inspect_pdf(path):
     with PDF_LOCK, pymupdf.open(path, filetype="pdf") as pdf:
         if not pdf.is_pdf or pdf.needs_pass or pdf.page_count < 1:
@@ -86,14 +98,22 @@ def create_app(directory=None, voices=None, frontend=None):
             worker = Worker(db, app.state.voices)
             app.state.worker = worker
             worker.recover()
+            summaries = SummaryWorker(db)
+            app.state.summaries = summaries
+            db.write("UPDATE summaries SET state='queued' WHERE state='running'")
+            summary_thread = Thread(target=summaries.run, name="voxpdf-summaries", daemon=True)
             thread = Thread(target=worker.run, name="voxpdf-worker")
             thread.start()
+            summary_thread.start()
             try:
                 yield
             finally:
+                summaries.stop.set()
+                summaries.wake.set()
                 worker.stop.set()
                 worker.wake.set()
                 thread.join()
+                summary_thread.join(timeout=1)
                 db.engine.dispose()
 
     app = FastAPI(title="VoxPDF", lifespan=lifespan, swagger_ui_parameters={"tryItOutEnabled": True})
@@ -123,6 +143,8 @@ def create_app(directory=None, voices=None, frontend=None):
         if not rows:
             raise HTTPException(404, "Documento não encontrado.")
         return rows[0]
+
+    register_reader_routes(app, db, document)
 
     @app.get("/api/health")
     def health():
@@ -275,17 +297,114 @@ def create_app(directory=None, voices=None, frontend=None):
         return FileResponse(db().documents / f"{identifier}.pdf", media_type="application/pdf",
                             headers={"Content-Security-Policy": "sandbox"})
 
-    @app.get("/api/documents/{identifier}/segments")
-    def segments(identifier: Digest, page: int | None = None, after: int = 0):
+    @app.get("/api/documents/{identifier}/books")
+    def document_books(identifier: Digest):
+        item = document(identifier)
+        if not is_bible_name(f"{item['title']} {item['filename']}"):
+            return []
+        with PDF_LOCK:
+            path = db().documents / f"{identifier}.pdf"
+            if not path.is_file():
+                raise HTTPException(404, "Arquivo PDF não encontrado.")
+            return read_bible_books(path)
+
+    @app.get("/api/documents/{identifier}/summaries")
+    def summaries_list(identifier: Digest):
+        return text_jobs(identifier, translation=False)
+
+    @app.get("/api/documents/{identifier}/translations")
+    def translations_list(identifier: Digest):
+        return text_jobs(identifier, translation=True)
+
+    def text_jobs(identifier, translation):
         document(identifier)
+        return db().query(
+            """SELECT id,first_page,last_page,minutes,state,error,completed,total
+            FROM summaries WHERE document=? AND (minutes=0)=? ORDER BY rowid DESC""",
+            identifier, translation,
+        )
+
+    @app.post("/api/documents/{identifier}/summaries", status_code=202)
+    def request_summary(identifier: Digest, payload: SummaryRequest):
+        return request_text(identifier, payload.first_page, payload.last_page, payload.minutes)
+
+    @app.post("/api/documents/{identifier}/translations", status_code=202)
+    def request_translation(identifier: Digest, payload: PageRange):
+        if payload.last_page - payload.first_page >= 25:
+            raise HTTPException(422, "Traduza até 25 páginas por pedido.")
+        return request_text(identifier, payload.first_page, payload.last_page, 0)
+
+    def request_text(identifier, first, last, minutes):
+        item = document(identifier)
+        if not first <= last <= item["pages"]:
+            raise HTTPException(422, "Escolha um intervalo válido de páginas do PDF.")
+        if last > item["extracted"]:
+            raise HTTPException(409, item["error"] or "Aguarde a extração das páginas escolhidas.")
+        existing = db().query(
+            """SELECT id,state FROM summaries WHERE document=? AND first_page=?
+            AND last_page=? AND minutes=? AND model=?""",
+            identifier, first, last, minutes, MODEL,
+        )
+        if existing and existing[0]["state"] not in {"failed", "cancelled"}:
+            return existing[0]
+        if not db().query(
+            "SELECT 1 FROM segments WHERE document=? AND summary_id IS NULL AND page BETWEEN ? AND ? LIMIT 1",
+            identifier, first, last,
+        ):
+            raise HTTPException(422, "As páginas escolhidas não têm texto extraível.")
+        try:
+            check_model()
+            with db().engine.begin() as connection:
+                row = connection.exec_driver_sql(
+                    """INSERT INTO summaries(id,document,first_page,last_page,minutes,model)
+                    VALUES (?,?,?,?,?,?) ON CONFLICT(document,first_page,last_page,minutes,model)
+                    DO UPDATE SET state=CASE WHEN state IN ('failed','cancelled') THEN 'queued' ELSE state END,error=NULL
+                    RETURNING id,state""",
+                    (uuid4().hex, identifier, first, last, minutes, MODEL),
+                ).mappings().one()
+        except SummaryError as error:
+            raise HTTPException(409, str(error)) from error
+        except IntegrityError as error:
+            raise HTTPException(404, "Documento não encontrado.") from error
+        app.state.summaries.wake.set()
+        return dict(row)
+
+    @app.post("/api/documents/{identifier}/summaries/{summary}/cancel", status_code=204)
+    def cancel_summary(identifier: Digest, summary: Annotated[str, RoutePath(pattern=r"^[a-f0-9]{32}$")]):
+        document(identifier)
+        db().write(
+            """UPDATE summaries SET state='cancelled' WHERE id=? AND document=?
+            AND state IN ('queued','running')""",
+            summary, identifier,
+        )
+        return Response(status_code=204)
+
+    @app.get("/api/documents/{identifier}/segments")
+    def segments(
+        identifier: Digest, page: int | None = None, after: int = 0, segment: int | None = None,
+        summary: Annotated[str | None, Query(pattern=r"^[a-f0-9]{32}$")] = None,
+    ):
+        document(identifier)
+        if segment is not None:
+            return db().query("SELECT id,page,text,summary_id FROM segments WHERE document=? AND id=?", identifier, segment)
+        if summary is not None:
+            return db().query(
+                """SELECT id,page,text,summary_id FROM segments
+                WHERE document=? AND summary_id=? AND id>? ORDER BY id""",
+                identifier, summary, after,
+            )
         if page is not None:
             return db().query(
-                "SELECT id,page,text FROM segments WHERE document=? AND page=? ORDER BY position",
+                "SELECT id,page,text FROM segments WHERE document=? AND page=? AND summary_id IS NULL ORDER BY position",
                 identifier, page,
             )
         return db().query(
-            "SELECT id,page,text FROM segments WHERE document=? AND id>? ORDER BY id LIMIT 100",
-            identifier, after,
+            """SELECT s.id,s.page,s.text FROM segments s
+            LEFT JOIN segments anchor ON anchor.id=? AND anchor.document=s.document AND anchor.summary_id IS NULL
+            WHERE s.document=? AND s.summary_id IS NULL AND (
+                anchor.id IS NULL AND s.id>? OR (s.page,s.position)>(anchor.page,anchor.position)
+            ) ORDER BY s.page,s.position LIMIT 100""",
+            after, identifier, after,
         )
 
     @app.post("/api/documents/{identifier}/listen/{segment}")
@@ -293,35 +412,18 @@ def create_app(directory=None, voices=None, frontend=None):
         voice = app.state.voices.get(options.voice)
         if not voice or not voice.available:
             raise HTTPException(409, "Instale uma voz disponível para gerar áudio.")
-        fingerprint = voice.fingerprint
-        keys = []
         with db().engine.begin() as connection:
             connection.exec_driver_sql("BEGIN IMMEDIATE")
             rows = connection.exec_driver_sql(
-                "SELECT id,text FROM segments WHERE document=? AND id>=? ORDER BY id LIMIT ?",
-                (identifier, segment, options.ahead + 1),
+                """SELECT s.id,s.text FROM segments s JOIN segments anchor ON anchor.id=?
+                AND anchor.document=s.document AND anchor.summary_id IS s.summary_id
+                WHERE s.document=? AND (s.page,s.position)>=(anchor.page,anchor.position)
+                ORDER BY s.page,s.position LIMIT ?""",
+                (segment, identifier, options.ahead + 1),
             ).mappings().all()
             if not rows or rows[0]["id"] != segment:
                 raise HTTPException(404, "Trecho não encontrado.")
-            for index, row in enumerate(rows):
-                key = hashlib.sha256(f"{fingerprint}\0{row['text']}".encode()).hexdigest()
-                connection.exec_driver_sql(
-                    """INSERT INTO audio_jobs(key,voice,text,priority) VALUES (?,?,?,?)
-                    ON CONFLICT(key) DO UPDATE SET priority=min(audio_jobs.priority,excluded.priority)""",
-                    (key, options.voice, row["text"], 0 if index == 0 else 1),
-                )
-                keys.append(key)
-            if options.retry:
-                connection.exec_driver_sql(
-                    "UPDATE audio_jobs SET state='queued', attempts=0,error=NULL WHERE key=? AND state='failed'",
-                    (keys[0],),
-                )
-            for key in keys:
-                if not (db().audio / f"{key}.wav").is_file():
-                    connection.exec_driver_sql(
-                        "UPDATE audio_jobs SET state='queued',attempts=0 WHERE key=? AND state='ready'",
-                        (key,),
-                    )
+            keys = add_audio(db(), connection, rows, options.voice, voice, priority=0, retry=options.retry)
         app.state.worker.wake.set()
         return {"key": keys[0], "prefetched": len(keys) - 1}
 
@@ -352,7 +454,7 @@ def create_app(directory=None, voices=None, frontend=None):
         with db().engine.begin() as connection:
             result = connection.exec_driver_sql(
                 """INSERT INTO progress(document,segment,voice,seconds)
-                SELECT document,id,?,? FROM segments WHERE id=? AND document=?
+                SELECT document,id,?,? FROM segments WHERE id=? AND document=? AND summary_id IS NULL
                 ON CONFLICT(document) DO UPDATE SET segment=excluded.segment,
                 voice=excluded.voice,seconds=excluded.seconds""",
                 (progress.voice, progress.seconds, progress.segment, identifier),

@@ -1,5 +1,14 @@
 # Estado da entrega
 
+## Navegação bíblica
+
+- O seletor do player móvel mostra livros quando uma Bíblia em PDF tem marcadores ou links de índice reconhecidos. A navegação por páginas continua disponível nos demais PDFs.
+- O teste local encontrou os 73 livros em ordem na Bíblia de teste com índice clicável e verificou a leitura de marcadores em um PDF sintético.
+
+## Leitor para celular
+
+- A tela móvel abre o texto com fonte maior, destaque do trecho narrado e player fixo. O PDF original, a biblioteca e os ajustes continuam acessíveis por seus botões. A apresentação em duas colunas segue disponível em telas largas.
+
 ## Salto de página sincronizado com a narração
 
 - **Ir para a página** interrompe a narração atual e começa no primeiro trecho da página escolhida a partir de zero. Uma página sem texto mantém o áudio parado e exibe o motivo.
@@ -40,6 +49,11 @@
 - A fila reaproveita tarefas em reinício, repete falhas e prioriza o trecho solicitado. Pausar o áudio pausa o player. Pausa/cancelamento de tarefas, gerência avançada de cache, recursos, backup e restauração seguem no backlog.
 - A reprodução contínua depende das políticas do navegador. Há botão para iniciar a reprodução caso o navegador bloqueie autoplay.
 - A Fase 1 usa CSS próprio e TanStack Query. Tailwind, Shadcn/UI, Zustand, IndexedDB, PWA e os demais requisitos seguem na especificação original.
+
+## Validação das ferramentas de leitura
+
+- O teste local de integração usou um PDF de três páginas, uma voz de teste e respostas simuladas de Ollama e OCR. Validou marcadores, busca, capítulos, ordenação depois de OCR, preparação em fila, conteúdo do WAV, cache de tradução e resumo, referências e exclusão dos dados vinculados.
+- A validação do reconhecimento real precisa do Tesseract e dos idiomas instalados. Os controles de mídia e a reprodução contínua com o celular bloqueado dependem de validação no navegador do aparelho.
 
 ## Próximas validações
 

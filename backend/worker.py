@@ -1,8 +1,12 @@
 import logging
+import os
 from pathlib import Path
 from threading import Event, Lock
 
 import pymupdf
+from fastapi import HTTPException
+
+from .ocr import ocr_text
 
 from .providers import split_text
 
@@ -16,6 +20,7 @@ class Worker:
         self.voices = voices
         self.stop = Event()
         self.wake = Event()
+        self.auto_ocr = os.getenv("VOXPDF_AUTO_OCR") == "1"
 
     def recover(self):
         self.db.write("UPDATE audio_jobs SET state='queued' WHERE state='running'")
@@ -23,7 +28,14 @@ class Worker:
     def extract_page(self, document):
         identifier, index = document["id"], document["extracted"]
         with pymupdf.open(self.db.documents / f"{identifier}.pdf") as pdf:
-            text = pdf[index].get_text("text", sort=True)
+            page = pdf[index]
+            text = page.get_text("text", sort=True)
+            if self.auto_ocr and not text.strip():
+                try:
+                    text = ocr_text(page)
+                except HTTPException as error:
+                    logger.warning("%s O OCR automático foi desativado até reiniciar o VoxPDF.", error.detail)
+                    self.auto_ocr = False
         chunks = list(split_text(text))
         with self.db.engine.begin() as connection:
             for position, chunk in enumerate(chunks):
